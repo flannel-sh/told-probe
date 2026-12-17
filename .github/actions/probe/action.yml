@@ -1,0 +1,6 @@
+name: told-probe
+description: Throwaway. Prints what a post step sees, and sends nothing anywhere.
+inputs:
+  status: { description: the job's status at the post, default: "${{ job.status }}" }
+  matrix: { description: this leg, default: "${{ toJSON(matrix) }}" }
+runs: { using: node24, main: main.js, post: post.js }

@@ -1,0 +1,40 @@
+name: probe
+# Throwaway (Flannel, 12-17): what a post step sees; the OIDC claims; matrix legs; endings; a Deployment.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ending: { type: choice, options: [pass, fail, hang], default: pass }
+permissions: { contents: read, id-token: write }
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { leg: [one, two] } }
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: probe }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: { DATABASE_URL: "postgres://postgres:probe@localhost:5432/postgres" }
+    steps:
+      - uses: flannel-sh/told-probe/.github/actions/probe@main # the one line, first
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.x", cache: false }
+      - run: |
+          psql "$DATABASE_URL" -c "create table probe (leg varchar(32), at timestamp(3) with time zone)"
+          psql "$DATABASE_URL" -c "insert into probe values ('${{ matrix.leg }}', now())"
+          echo "${{ matrix.leg }}" > probe.txt; echo "PROBE_ENV=set" >> "$GITHUB_ENV"
+      - run: cd go && go run ./flannel
+      - if: inputs.ending == 'fail'
+        run: exit 1
+      - if: inputs.ending == 'hang'
+        run: sleep 600
+  deploy:
+    needs: database
+    runs-on: ubuntu-latest
+    environment: { name: probe, url: "https://example.invalid/probe" }
+    steps:
+      - run: echo deployed
