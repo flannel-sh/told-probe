@@ -37,4 +37,5 @@ jobs:
     runs-on: ubuntu-latest
     environment: { name: probe, url: "https://example.invalid/probe" }
     steps:
+      - uses: flannel-sh/told-probe/.github/actions/probe@main # the environment claim
       - run: echo deployed
